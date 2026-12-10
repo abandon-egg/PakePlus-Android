@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>打卡日历 2026-2030</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:#f4f5f7;color:#222;}
+  #app{display:flex;flex-direction:column;min-height:100vh;padding:8px 8px 12px;gap:8px;}
+
+  /* 顶部统计 */
+  #summary{background:#fff;border-radius:12px;padding:10px 12px;box-shadow:0 1px 4px rgba(0,0,0,.06);}
+  #summary .line{display:flex;justify-content:space-between;align-items:center;font-size:14px;line-height:1.9;}
+  #summary .num{font-weight:700;color:#e0643c;font-size:16px;}
+  #summary .tip{font-size:12px;color:#999;line-height:1.5;}
+
+  /* 导航 */
+  #nav{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:#fff;border-radius:12px;padding:8px 10px;box-shadow:0 1px 4px rgba(0,0,0,.06);}
+  #nav .arrow{width:34px;height:32px;border:none;border-radius:8px;background:#eef1f6;color:#333;font-size:16px;}
+  #nav .label{flex:1;text-align:center;font-weight:600;font-size:15px;}
+  .btn{border:none;border-radius:8px;padding:7px 11px;font-size:13px;background:#eef1f6;color:#333;}
+  .btn.on{background:#3388ff;color:#fff;}
+  .btn.ghost{background:#fff;border:1px solid #dfe3ea;}
+
+  /* 日历区 */
+  #calendarCard{background:#fff;border-radius:12px;padding:8px;box-shadow:0 1px 4px rgba(0,0,0,.06);flex:1;}
+  .yearGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;}
+  .monthBox{border:1px solid #eef0f3;border-radius:8px;padding:5px;}
+  .monthTitle{text-align:center;font-weight:600;font-size:12px;margin-bottom:3px;color:#555;cursor:pointer;padding:2px 0;border-radius:6px;}
+  .monthTitle:active{background:#eef4ff;color:#1a6fe0;}
+  .monthTitle .go{color:#9bbcf5;font-size:11px;}
+  .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;}
+  .wk{text-align:center;font-size:10px;color:#999;padding:2px 0;font-weight:600;}
+  .cell{border-radius:5px;background:#fafbfc;padding:2px 2px 3px;font-size:10px;line-height:1.25;min-height:36px;display:flex;flex-direction:column;gap:1px;overflow:hidden;}
+  .cell.big{min-height:74px;font-size:12px;padding:4px;}
+  .cell.blank{background:transparent;}
+  .cell .d{font-weight:600;color:#333;}
+  .cell .deer{color:#e0643c;word-break:break-all;font-size:10px;line-height:1.1;}
+  .cell.big .deer{font-size:12px;}
+  .cell .note{color:#5a7ca8;font-size:9px;line-height:1.2;word-break:break-all;}
+  .cell.has{background:#fff6f2;box-shadow:inset 0 0 0 1px #ffd9ca;}
+  .cell.sel{outline:2px solid #3388ff;outline-offset:-1px;}
+  .cell.today{background:#e8f2ff;box-shadow:inset 0 0 0 2px #3388ff;animation:pulse 1.6s ease-in-out infinite;}
+  .cell.today .d{color:#1a6fe0;}
+  .cell .badge{font-size:9px;font-weight:700;color:#fff;background:#3388ff;border-radius:4px;padding:0 3px;align-self:flex-start;line-height:1.4;}
+  .cell.big .badge{font-size:10px;padding:1px 5px;}
+  .monthBox.todayMonth{border-color:#3388ff;box-shadow:0 0 0 2px #cfe3ff;}
+  .monthTitle.todayTitle{color:#1a6fe0;}
+  @keyframes pulse{0%,100%{box-shadow:inset 0 0 0 2px #3388ff;}50%{box-shadow:inset 0 0 0 2px #7fbcff;}}
+
+  /* 编辑弹层 */
+  #mask{position:fixed;inset:0;background:rgba(0,0,0,.42);display:none;align-items:flex-end;justify-content:center;z-index:50;}
+  #mask.show{display:flex;}
+  #panel{width:100%;max-width:560px;background:#fff;border-radius:16px 16px 0 0;padding:14px 14px 18px;max-height:86vh;overflow:auto;}
+  #panel .pd{font-size:15px;font-weight:700;margin-bottom:2px;}
+  #panel .psub{font-size:12px;color:#8b93a1;margin-bottom:10px;}
+  #panel .prow{display:flex;gap:8px;margin-bottom:10px;}
+  #panel .prow button{flex:1;border:none;border-radius:10px;padding:14px 0;font-size:16px;font-weight:600;}
+  #btnAdd{background:#37b24d;color:#fff;}
+  #btnUndo{background:#f1f3f5;color:#c92a2a;}
+  #listBox{background:#fff8f4;border-radius:10px;padding:8px 10px;min-height:44px;font-size:14px;line-height:1.7;word-break:break-all;margin-bottom:10px;}
+  #panel textarea{width:100%;height:74px;border:1px solid #dfe3ea;border-radius:10px;padding:9px;font-size:14px;font-family:inherit;resize:vertical;}
+  #btnSave{width:100%;border:none;border-radius:10px;padding:13px;background:#3388ff;color:#fff;font-size:15px;font-weight:600;margin-top:10px;}
+  #btnCancel{width:100%;border:none;border-radius:10px;padding:11px;background:#f1f3f5;color:#555;font-size:14px;margin-top:8px;}
+  #dataRow{display:flex;gap:8px;}
+  #dataRow .btn{flex:1;display:flex;align-items:center;justify-content:center;padding:9px 0;text-align:center;}
+  .fileHide{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;left:-9999px;}
+
+  /* 备份面板 */
+  #dataMask{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:60;padding:14px;}
+  #dataMask.show{display:flex;}
+  #dataPanel{width:100%;max-width:520px;background:#fff;border-radius:14px;padding:14px;max-height:88vh;overflow:auto;}
+  #dataPanel .dt{font-size:15px;font-weight:700;margin-bottom:4px;}
+  #dataPanel .dh{font-size:12px;color:#8b93a1;margin-bottom:9px;line-height:1.6;}
+  #dataText{width:100%;height:150px;border:1px solid #dfe3ea;border-radius:10px;padding:9px;font-size:12px;font-family:ui-monospace,Menlo,monospace;line-height:1.5;resize:vertical;}
+  #dataPanel .dbrow{display:flex;gap:8px;margin-top:10px;}
+  #dataPanel .dbrow button{flex:1;border:none;border-radius:10px;padding:12px 0;font-size:14px;font-weight:600;}
+  .dPrimary{background:#3388ff;color:#fff;}
+  .dGrey{background:#f1f3f5;color:#555;}
+
+  /* 趋势图 */
+  #chartMask{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:60;padding:10px;}
+  #chartMask.show{display:flex;}
+  #chartPanel{width:100%;max-width:560px;background:#fff;border-radius:14px;padding:12px;max-height:92vh;overflow:auto;}
+  #chartPanel .ct{font-size:15px;font-weight:700;margin-bottom:2px;}
+  #chartPanel .cs{font-size:12px;color:#8b93a1;margin-bottom:10px;}
+  .chartBox{margin-bottom:14px;}
+  .chartBox .cName{font-size:13px;font-weight:600;color:#333;margin-bottom:6px;}
+  .chartBox canvas{width:100%;height:170px;display:block;}
+  #chartClose{width:100%;border:none;border-radius:10px;padding:12px;background:#f1f3f5;color:#555;font-size:14px;font-weight:600;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div id="summary">
+    <div class="line"><span>本周🦌的次数是（周一至今）：</span><span class="num" id="sumWeek">0</span></div>
+    <div class="line"><span>本月🦌的次数是（1号至今）：</span><span class="num" id="sumMonth">0</span></div>
+    <div class="tip" id="sumTip">统计范围：本周从周一开始算到今天，本月从 1 号开始算到今天</div>
+  </div>
+
+  <div id="nav">
+    <button class="arrow" id="prev">‹</button>
+    <span class="label" id="label">2026 年</span>
+    <button class="arrow" id="next">›</button>
+    <button class="btn" id="btnToday">今天</button>
+    <button class="btn" id="btnChart">趋势</button>
+    <button class="btn" id="viewYear">年总览</button>
+    <button class="btn on" id="viewMonth">按月</button>
+  </div>
+
+  <div id="calendarCard"><div id="calendar"></div></div>
+
+  <div id="dataRow">
+    <button class="btn ghost" id="btnExport">导出备份</button>
+    <label class="btn ghost" for="fileInput">导入文件</label>
+    <button class="btn ghost" id="btnPasteImport">粘贴导入</button>
+    <input type="file" id="fileInput" class="fileHide" accept=".json,application/json,text/plain">
+  </div>
+</div>
+
+<div id="mask">
+  <div id="panel">
+    <div class="pd" id="pDate">2026-01-01</div>
+    <div class="psub" id="pSub">🦌 0 次</div>
+    <div class="prow">
+      <button id="btnAdd">🦌 +1</button>
+      <button id="btnUndo">回退一个</button>
+    </div>
+    <div id="listBox"><span id="deerList"></span></div>
+    <textarea id="noteInput" placeholder="备注（可写别的字，另起一行显示在日期下）"></textarea>
+    <button id="btnSave">保存并关闭</button>
+    <button id="btnCancel">取消</button>
+  </div>
+</div>
+
+<div id="dataMask">
+  <div id="dataPanel">
+    <div class="dt" id="dataTitle">导出备份</div>
+    <div class="dh" id="dataHint"></div>
+    <textarea id="dataText" spellcheck="false"></textarea>
+    <div class="dbrow">
+      <button class="dPrimary" id="dataOk">确定</button>
+      <button class="dPrimary" id="dataExtra" style="display:none;background:#37b24d;">存为文件</button>
+      <button class="dGrey" id="dataClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div id="chartMask">
+  <div id="chartPanel">
+    <div class="ct">🦌 趋势统计</div>
+    <div class="cs">当前周（周一至今）、当前月（1 号至今）已在顶部显示；下面是长周期走势</div>
+    <div class="chartBox">
+      <div class="cName">近 12 周（每周 🦌 次数）</div>
+      <canvas id="chartWeek"></canvas>
+    </div>
+    <div class="chartBox">
+      <div class="cName">近 12 个月（每月 🦌 次数）</div>
+      <canvas id="chartMonth"></canvas>
+    </div>
+    <button id="chartClose">关闭</button>
+  </div>
+</div>
+
+<script>
+/* ================= 数据层 ================= */
+var KEY = "deerTrackerDataV1";
+var FIRST_YEAR = 2026, LAST_YEAR = 2030;
+var data = {};
+try { data = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { data = {}; }
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
+function rec(k) { if (!data[k]) data[k] = { deer: 0, note: "" }; return data[k]; }
+function pad(n) { return n < 10 ? "0" + n : "" + n; }
+function keyOf(y, m, d) { return y + "-" + pad(m + 1) + "-" + pad(d); }
+function parts(k) { var a = k.split("-"); return { y: +a[0], m: +a[1] - 1, d: +a[2] }; }
+
+/* ================= 状态 ================= */
+var viewMode = "month";
+var curYear = 2026, curMonth = 0;
+var selKey = null;
+var draft = null;
+var needScroll = true;
+
+function todayKey() {
+  var t = new Date();
+  return keyOf(t.getFullYear(), t.getMonth(), t.getDate());
+}
+
+/* ================= 统计（周一为一周首日） ================= */
+function weekStartOf(date) {
+  var d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  var w = (d.getDay() + 6) % 7;
+  d.setDate(d.getDate() - w);
+  return d;
+}
+function calcSum() {
+  var t = new Date();
+  var y = t.getFullYear(), m = t.getMonth(), d = t.getDate();
+  var ws = weekStartOf(t).getTime();
+  var we = new Date(y, m, d).getTime();
+  var week = 0, month = 0;
+  for (var k in data) {
+    var q = parts(k);
+    var kt = new Date(q.y, q.m, q.d).getTime();
+    if (kt >= ws && kt <= we) week += (data[k].deer || 0);
+    if (q.y === y && q.m === m && q.d <= d) month += (data[k].deer || 0);
+  }
+  return { week: week, month: month };
+}
+function renderSummary() {
+  var s = calcSum();
+  document.getElementById("sumWeek").textContent = s.week;
+  document.getElementById("sumMonth").textContent = s.month;
+}
+
+/* ================= 渲染 ================= */
+var WEEK_NAMES = ["一", "二", "三", "四", "五", "六", "日"];
+
+function buildWeekHeader() {
+  var h = document.createElement("div");
+  h.className = "grid";
+  for (var i = 0; i < 7; i++) {
+    var s = document.createElement("span");
+    s.className = "wk";
+    s.textContent = WEEK_NAMES[i];
+    h.appendChild(s);
+  }
+  return h;
+}
+
+function monthGrid(y, m, big) {
+  var box = document.createElement("div");
+  var first = new Date(y, m, 1);
+  var days = new Date(y, m + 1, 0).getDate();
+  var offset = (first.getDay() + 6) % 7;
+  var g = document.createElement("div");
+  g.className = "grid";
+  for (var i = 0; i < offset; i++) {
+    var b = document.createElement("div");
+    b.className = "cell blank";
+    g.appendChild(b);
+  }
+  for (var d = 1; d <= days; d++) {
+    var k = keyOf(y, m, d);
+    var r = data[k] || { deer: 0, note: "" };
+    var isToday = (k === todayKey());
+    var c = document.createElement("div");
+    c.className = "cell" + (big ? " big" : "") + (r.deer ? " has" : "") + (k === selKey ? " sel" : "") + (isToday ? " today" : "");
+    c.setAttribute("data-k", k);
+
+    var ds = document.createElement("span");
+    ds.className = "d";
+    ds.textContent = d;
+    c.appendChild(ds);
+
+    if (isToday) {
+      var bs = document.createElement("span");
+      bs.className = "badge";
+      bs.textContent = big ? "今天" : "今";
+      c.appendChild(bs);
+    }
+
+    if (r.deer) {
+      var es = document.createElement("span");
+      es.className = "deer";
+      es.textContent = new Array(r.deer + 1).join("🦌");
+      c.appendChild(es);
+    }
+    if (r.note) {
+      var ns = document.createElement("span");
+      ns.className = "note";
+      ns.textContent = big ? r.note : r.note.slice(0, 10);
+      c.appendChild(ns);
+    }
+    c.addEventListener("click", function () { openEditor(this.getAttribute("data-k")); });
+    g.appendChild(c);
+  }
+  box.appendChild(g);
+  return box;
+}
+
+function render() {
+  var wrap = document.getElementById("calendar");
+  wrap.innerHTML = "";
+  var tk = todayKey();
+  if (viewMode === "year") {
+    document.getElementById("label").textContent = curYear + " 年";
+    var yg = document.createElement("div");
+    yg.className = "yearGrid";
+    for (var m = 0; m < 12; m++) {
+      var mb = document.createElement("div");
+      mb.className = "monthBox";
+      var isCurMonth = (k_month_match(curYear, m, tk));
+      if (isCurMonth) mb.className += " todayMonth";
+      var t = document.createElement("div");
+      t.className = "monthTitle" + (isCurMonth ? " todayTitle" : "");
+      var tspan = document.createElement("span");
+      tspan.textContent = (m + 1) + " 月" + (isCurMonth ? " · 本月" : "");
+      var gspan = document.createElement("span");
+      gspan.className = "go";
+      gspan.textContent = " 展开 ›";
+      t.appendChild(tspan);
+      t.appendChild(gspan);
+      (function (yy, mm) {
+        t.addEventListener("click", function () {
+          viewMode = "month";
+          curYear = yy;
+          curMonth = mm;
+          needScroll = (keyOf(yy, mm, 1).slice(0, 7) === todayKey().slice(0, 7));
+          document.getElementById("viewMonth").classList.add("on");
+          document.getElementById("viewYear").classList.remove("on");
+          render();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+      })(curYear, m);
+      mb.appendChild(t);
+      mb.appendChild(buildWeekHeader());
+      mb.appendChild(monthGrid(curYear, m, false));
+      yg.appendChild(mb);
+    }
+    wrap.appendChild(yg);
+  } else {
+    document.getElementById("label").textContent = curYear + " 年 " + (curMonth + 1) + " 月";
+    wrap.appendChild(buildWeekHeader());
+    wrap.appendChild(monthGrid(curYear, curMonth, true));
+  }
+  renderSummary();
+
+  if (needScroll) {
+    needScroll = false;
+    var target = wrap.querySelector(".cell.today");
+    if (target) {
+      setTimeout(function () {
+        try { target.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) { target.scrollIntoView(); }
+      }, 60);
+    }
+  }
+}
+
+function k_month_match(y, m, k) {
+  var p = parts(k);
+  return p.y === y && p.m === m;
+}
+
+/* ================= 编辑 ================= */
+function openEditor(k) {
+  selKey = k;
+  var r = rec(k);
+  draft = { deer: r.deer, note: r.note };
+  document.getElementById("pDate").textContent = k;
+  document.getElementById("noteInput").value = draft.note;
+  refreshDraftUI();
+  document.getElementById("mask").classList.add("show");
+}
+function refreshDraftUI() {
+  document.getElementById("pSub").textContent = "🦌 " + draft.deer + " 次";
+  document.getElementById("deerList").textContent = draft.deer ? new Array(draft.deer + 1).join("🦌") : "还没有记录";
+}
+function commit() {
+  if (!selKey) return;
+  var r = rec(selKey);
+  r.deer = draft.deer;
+  r.note = document.getElementById("noteInput").value.trim();
+  save();
+}
+function closePanel(keep) {
+  if (keep) commit();
+  document.getElementById("mask").classList.remove("show");
+  draft = null;
+  render();
+}
+
+document.getElementById("btnAdd").addEventListener("click", function () {
+  draft.deer++; refreshDraftUI();
+});
+document.getElementById("btnUndo").addEventListener("click", function () {
+  if (draft.deer > 0) draft.deer--;
+  refreshDraftUI();
+});
+document.getElementById("btnSave").addEventListener("click", function () { closePanel(true); });
+document.getElementById("btnCancel").addEventListener("click", function () { closePanel(false); });
+document.getElementById("mask").addEventListener("click", function (e) {
+  if (e.target.id === "mask") closePanel(true);
+});
+
+/* ================= 导航 ================= */
+document.getElementById("viewYear").addEventListener("click", function () {
+  viewMode = "year";
+  needScroll = false;
+  document.getElementById("viewYear").classList.add("on");
+  document.getElementById("viewMonth").classList.remove("on");
+  render();
+});
+document.getElementById("viewMonth").addEventListener("click", function () {
+  viewMode = "month";
+  needScroll = true;
+  document.getElementById("viewMonth").classList.add("on");
+  document.getElementById("viewYear").classList.remove("on");
+  render();
+});
+
+document.getElementById("btnToday").addEventListener("click", function () {
+  var t = new Date();
+  curYear = Math.min(LAST_YEAR, Math.max(FIRST_YEAR, t.getFullYear()));
+  curMonth = t.getMonth();
+  selKey = todayKey();
+  viewMode = "month";
+  needScroll = true;
+  document.getElementById("viewMonth").classList.add("on");
+  document.getElementById("viewYear").classList.remove("on");
+  render();
+});
+document.getElementById("prev").addEventListener("click", function () {
+  needScroll = false;
+  if (viewMode === "year") { curYear = Math.max(FIRST_YEAR, curYear - 1); }
+  else {
+    curMonth--;
+    if (curMonth < 0) { curMonth = 11; curYear--; }
+    if (curYear < FIRST_YEAR) { curYear = FIRST_YEAR; curMonth = 0; }
+  }
+  render();
+});
+document.getElementById("next").addEventListener("click", function () {
+  needScroll = false;
+  if (viewMode === "year") { curYear = Math.min(LAST_YEAR, curYear + 1); }
+  else {
+    curMonth++;
+    if (curMonth > 11) { curMonth = 0; curYear++; }
+    if (curYear > LAST_YEAR) { curYear = LAST_YEAR; curMonth = 11; }
+  }
+  render();
+});
+
+/* ================= 备份：导出 / 导入 ================= */
+var dataMode = "export";
+
+function buildBackupText() {
+  return JSON.stringify({ app: "deer-tracker", version: 1, exportedAt: new Date().toISOString(), data: data }, null, 2);
+}
+
+function openDataPanel(mode) {
+  dataMode = mode;
+  var t = document.getElementById("dataText");
+  var extra = document.getElementById("dataExtra");
+  if (mode === "export") {
+    document.getElementById("dataTitle").textContent = "导出备份";
+    document.getElementById("dataHint").textContent = "下面是你的全部记录。点「复制」粘贴到备忘录/微信收藏保存（最稳妥），或点「存为文件」下载 json。";
+    t.value = buildBackupText();
+    t.readOnly = true;
+    document.getElementById("dataOk").textContent = "复制";
+    extra.style.display = "";
+  } else {
+    document.getElementById("dataTitle").textContent = "粘贴导入";
+    document.getElementById("dataHint").textContent = "把备份的文字整段粘到下面，点「确认导入」即可恢复。";
+    t.value = "";
+    t.readOnly = false;
+    document.getElementById("dataOk").textContent = "确认导入";
+    extra.style.display = "none";
+  }
+  document.getElementById("dataMask").classList.add("show");
+}
+function closeDataPanel() { document.getElementById("dataMask").classList.remove("show"); }
+
+function copyBackup() {
+  var text = document.getElementById("dataText").value;
+  var ta = document.getElementById("dataText");
+  function manual() {
+    ta.readOnly = false;
+    ta.focus(); ta.select();
+    try { ta.setSelectionRange(0, text.length); } catch (e) {}
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    alert(ok ? "已复制，去备忘录粘贴保存即可" : "自动复制被拦截，请长按文本框全选复制");
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () {
+      alert("已复制，去备忘录粘贴保存即可");
+    }, manual);
+  } else manual();
+}
+
+function downloadBackup() {
+  var txt = document.getElementById("dataText").value;
+  var blob = new Blob([txt], { type: "application/json" });
+  var url = URL.createObjectURL(blob);
+  var d = new Date();
+  var a = document.createElement("a");
+  a.href = url;
+  a.download = "打卡备份_" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + ".json";
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function () { URL.revokeObjectURL(url); }, 3000);
+  alert("已触发下载。若没反应，请改用「复制」保存。");
+}
+
+function applyImport(text) {
+  var obj = JSON.parse(text);
+  var incoming = obj && obj.data ? obj.data : obj;
+  if (!incoming || typeof incoming !== "object") throw new Error("格式不对");
+  var cnt = 0;
+  for (var k in incoming) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) continue;
+    var v = incoming[k] || {};
+    data[k] = { deer: Math.max(0, parseInt(v.deer || 0, 10) || 0), note: String(v.note || "") };
+    cnt++;
+  }
+  save();
+  selKey = todayKey();
+  render();
+  return cnt;
+}
+
+document.getElementById("btnExport").addEventListener("click", function () { openDataPanel("export"); });
+document.getElementById("btnPasteImport").addEventListener("click", function () { openDataPanel("import"); });
+document.getElementById("dataClose").addEventListener("click", closeDataPanel);
+document.getElementById("dataMask").addEventListener("click", function (e) {
+  if (e.target.id === "dataMask") closeDataPanel();
+});
+
+document.getElementById("dataOk").addEventListener("click", function () {
+  if (dataMode === "export") { copyBackup(); return; }
+  var txt = document.getElementById("dataText").value.trim();
+  if (!txt) { alert("先把备份内容粘贴进来"); return; }
+  try {
+    var cnt = applyImport(txt);
+    closeDataPanel();
+    alert("导入成功，共恢复 " + cnt + " 天的记录。");
+  } catch (err) {
+    alert("导入失败：内容不是本应用导出的备份，或已被截断。");
+  }
+});
+
+document.getElementById("dataExtra").addEventListener("click", downloadBackup);
+
+document.getElementById("fileInput").addEventListener("change", function (e) {
+  var f = e.target.files && e.target.files[0];
+  if (!f) return;
+  var reader = new FileReader();
+  reader.onload = function () {
+    try {
+      var cnt = applyImport(String(reader.result));
+      alert("导入成功，共恢复 " + cnt + " 天的记录。");
+    } catch (err) {
+      alert("导入失败：文件不是本应用导出的备份，或内容已损坏。");
+    }
+    e.target.value = "";
+  };
+  reader.readAsText(f, "utf-8");
+});
+
+/* ================= 趋势折线图 ================= */
+function dayTS(k) { var q = parts(k); return new Date(q.y, q.m, q.d).getTime(); }
+
+function sumBetween(a, b) {
+  var s = 0;
+  for (var k in data) {
+    var t = dayTS(k);
+    if (t >= a && t <= b) s += (data[k].deer || 0);
+  }
+  return s;
+}
+
+function weekSeries() {
+  var t = new Date();
+  var today = new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime();
+  var mon = weekStartOf(t);
+  var out = [];
+  for (var i = 11; i >= 0; i--) {
+    var s = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() - i * 7);
+    var e = new Date(s.getFullYear(), s.getMonth(), s.getDate() + 6);
+    var end = Math.min(e.getTime(), today);
+    out.push({ label: (s.getMonth() + 1) + "/" + s.getDate(), value: sumBetween(s.getTime(), end) });
+  }
+  return out;
+}
+
+function monthSeries() {
+  var t = new Date();
+  var today = new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime();
+  var out = [];
+  for (var i = 11; i >= 0; i--) {
+    var s = new Date(t.getFullYear(), t.getMonth() - i, 1);
+    var e = new Date(s.getFullYear(), s.getMonth() + 1, 0);
+    var end = Math.min(e.getTime(), today);
+    out.push({ label: (s.getMonth() + 1) + "月", value: sumBetween(s.getTime(), end) });
+  }
+  return out;
+}
+
+function drawChart(cv, series, color) {
+  if (!cv) return;
+  var dpr = window.devicePixelRatio || 1;
+  var W = cv.clientWidth || cv.parentNode.clientWidth || 320;
+  var H = cv.clientHeight || 170;
+  cv.width = Math.round(W * dpr);
+  cv.height = Math.round(H * dpr);
+  var ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+
+  var padL = 24, padR = 12, padT = 18, padB = 22;
+  var iw = W - padL - padR, ih = H - padT - padB;
+  var maxV = 0;
+  for (var i = 0; i < series.length; i++) if (series[i].value > maxV) maxV = series[i].value;
+  var step = Math.max(1, Math.ceil(maxV / 4));
+  var top = step * 4;
+
+  function X(i) { return padL + (series.length === 1 ? iw / 2 : iw * i / (series.length - 1)); }
+  function Y(v) { return padT + ih - ih * (v / top); }
+
+  ctx.font = "9px -apple-system,sans-serif";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  for (var g = 0; g <= 4; g++) {
+    var v = step * g;
+    var y = Y(v);
+    ctx.strokeStyle = g === 0 ? "#d8dee8" : "#eef1f6";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+    ctx.fillStyle = "#a0a8b5";
+    ctx.fillText(v, padL - 5, y);
+  }
+
+  ctx.beginPath();
+  ctx.moveTo(X(0), Y(series[0].value));
+  for (var j = 1; j < series.length; j++) ctx.lineTo(X(j), Y(series[j].value));
+  ctx.lineTo(X(series.length - 1), padT + ih);
+  ctx.lineTo(X(0), padT + ih);
+  ctx.closePath();
+  ctx.fillStyle = color.fill;
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(X(0), Y(series[0].value));
+  for (var j2 = 1; j2 < series.length; j2++) ctx.lineTo(X(j2), Y(series[j2].value));
+  ctx.strokeStyle = color.line;
+  ctx.lineWidth = 2;
+  ctx.lineJoin = "round";
+  ctx.stroke();
+
+  ctx.textAlign = "center";
+  for (var p = 0; p < series.length; p++) {
+    var px = X(p), py = Y(series[p].value);
+    ctx.beginPath();
+    ctx.arc(px, py, 3, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff";
+    ctx.fill();
+    ctx.strokeStyle = color.line;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    if (series[p].value > 0) {
+      ctx.fillStyle = color.line;
+      ctx.font = "9px -apple-system,sans-serif";
+      ctx.textBaseline = "bottom";
+      ctx.fillText(series[p].value, px, py - 5);
+      ctx.textBaseline = "middle";
+    }
+  }
+
+  ctx.fillStyle = "#9099a8";
+  ctx.font = "9px -apple-system,sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  for (var q = 0; q < series.length; q++) {
+    ctx.fillText(series[q].label, X(q), padT + ih + 6);
+  }
+}
+
+function renderCharts() {
+  drawChart(document.getElementById("chartWeek"), weekSeries(), { line: "#e0643c", fill: "rgba(224,100,60,.10)" });
+  drawChart(document.getElementById("chartMonth"), monthSeries(), { line: "#3388ff", fill: "rgba(51,136,255,.10)" });
+}
+
+document.getElementById("btnChart").addEventListener("click", function () {
+  document.getElementById("chartMask").classList.add("show");
+  setTimeout(renderCharts, 40);
+});
+document.getElementById("chartClose").addEventListener("click", function () {
+  document.getElementById("chartMask").classList.remove("show");
+});
+document.getElementById("chartMask").addEventListener("click", function (e) {
+  if (e.target.id === "chartMask") document.getElementById("chartMask").classList.remove("show");
+});
+window.addEventListener("resize", function () {
+  if (document.getElementById("chartMask").classList.contains("show")) renderCharts();
+});
+
+/* ================= 启动 ================= */
+(function init() {
+  var t = new Date();
+  curYear = Math.min(LAST_YEAR, Math.max(FIRST_YEAR, t.getFullYear()));
+  curMonth = t.getMonth();
+  selKey = todayKey();
+  needScroll = true;
+  render();
+})();
+</script>
+</body>
+</html>
